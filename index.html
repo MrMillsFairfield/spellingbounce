@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>pastel spelling jump into space</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #1a233a;
+            font-family: 'Fredoka One', cursive, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: #fff;
+            text-transform: lowercase;
+        }
+
+        /* --- Main Side-by-Side Container --- */
+        #main-container {
+            display: flex;
+            flex-direction: row;
+            gap: 25px;
+            align-items: center;
+            justify-content: center;
+            max-width: 950px;
+            width: 100%;
+        }
+
+        /* --- Left Side Panel (Controls & Stats) --- */
+        #left-panel {
+            width: 380px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 4px solid #fff;
+            border-radius: 24px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: 0 12px 24px rgba(0,0,0,0.2);
+            backdrop-filter: blur(8px);
+        }
+
+        .panel-label {
+            font-size: 16px;
+            opacity: 0.9;
+            margin-bottom: -6px;
+        }
+
+        #input-box {
+            padding: 16px;
+            font-size: 30px;
+            font-family: inherit;
+            border: 4px solid #fff;
+            border-radius: 18px;
+            width: 100%;
+            text-align: center;
+            outline: none;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.1);
+            transition: border-color 0.2s, background-color 0.2s;
+            text-transform: lowercase;
+        }
+
+        #input-box.correct { border-color: #b5ead7; background-color: #e8f8f0; color: #2e7d32; }
+        #input-box.incorrect { border-color: #ff9aa2; background-color: #fceae9; color: #c62828; }
+
+        #powerup-btn {
+            background-color: #ffdac1;
+            border: 4px solid #fff;
+            color: #d87040;
+            padding: 14px;
+            font-size: 18px;
+            font-family: inherit;
+            border-radius: 18px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #e5b391;
+            transition: transform 0.1s, background-color 0.2s;
+            text-transform: lowercase;
+            width: 100%;
+            display: none;
+        }
+
+        #powerup-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #e5b391;
+        }
+
+        #powerup-btn.active {
+            background-color: #ffb7b2;
+            color: #fff;
+            border-color: #ff6b6b;
+            box-shadow: 0 6px 0 #d9534f;
+            animation: pulse 0.8s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.03); }
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+        }
+
+        #color-picker-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 16px;
+            margin-top: 4px;
+        }
+
+        .color-dot {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.15);
+            transition: transform 0.2s;
+        }
+
+        .color-dot:hover { transform: scale(1.2); }
+
+        /* --- Right Side (Game Viewport & Dynamic Sky) --- */
+        #game-viewport {
+            position: relative;
+            width: 480px;
+            height: 520px;
+            background: linear-gradient(to bottom, #70c5ce 0%, #a0e6ff 100%);
+            border: 6px solid #fff;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 12px 24px rgba(0,0,0,0.25);
+            transition: background 1s ease;
+        }
+
+        #game-world {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            bottom: 0;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* Ambient Day Clouds (Platforms 0 - 15) */
+        .cloud {
+            position: absolute;
+            background: #ffffff;
+            opacity: 0.85;
+            border-radius: 50px;
+            z-index: 1;
+        }
+
+        /* Atmospheric Stars (Starting at Platform 15+ / 1350px) */
+        .star {
+            position: absolute;
+            background-color: #fff;
+            border-radius: 50%;
+            z-index: 1;
+            animation: twinkle var(--duration, 2s) infinite alternate ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.2; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1.3); }
+        }
+
+        /* Shooting Stars (Starting at Platform 20+ / 1800px) */
+        .shooting-star {
+            position: absolute;
+            width: 110px;
+            height: 2px;
+            background: linear-gradient(90deg, #ffffff, rgba(255, 255, 255, 0));
+            border-radius: 50%;
+            filter: drop-shadow(0 0 6px #ffffff);
+            transform: rotate(-40deg);
+            opacity: 0;
+            z-index: 1;
+            animation: shootingStarAnim var(--duration, 4s) infinite ease-in-out;
+            animation-delay: var(--delay, 0s);
+        }
+
+        @keyframes shootingStarAnim {
+            0% { transform: translateX(0) translateY(0) rotate(-40deg); opacity: 0; }
+            8% { opacity: 1; }
+            18% { transform: translateX(-220px) translateY(220px) rotate(-40deg); opacity: 0; }
+            100% { opacity: 0; }
+        }
+
+        /* Celestial Planets (Starting at Platform 30+ / 2700px) */
+        .planet {
+            position: absolute;
+            border-radius: 50%;
+            z-index: 1;
+            box-shadow: inset -10px -10px 20px rgba(0,0,0,0.6);
+        }
+
+        .planet-moon {
+            width: 65px;
+            height: 65px;
+            background: radial-gradient(circle at 30% 30%, #f0f0f0, #8d99ae);
+        }
+
+        .planet-mars {
+            width: 75px;
+            height: 75px;
+            background: radial-gradient(circle at 30% 30%, #ff7b54, #ff5252, #8b0000);
+        }
+
+        .planet-ringed {
+            width: 70px;
+            height: 70px;
+            background: radial-gradient(circle at 30% 30%, #f4d06f, #cb997e);
+        }
+
+        .planet-ringed::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 110px;
+            height: 28px;
+            border: 6px solid rgba(244, 208, 111, 0.85);
+            border-radius: 50%;
+            transform: translate(-50%, -50%) rotate(-25deg);
+            pointer-events: none;
+        }
+
+        .planet-gas {
+            width: 95px;
+            height: 95px;
+            background: radial-gradient(circle at 30% 30%, #a2d2ff, #0077b6, #03045e);
+        }
+
+        /* Platforms */
+        .platform {
+            position: absolute;
+            width: 130px;
+            height: 28px;
+            background-color: #7cd97c;
+            border: 4px solid #4eb84e;
+            border-radius: 14px;
+            box-shadow: 0 6px 0 #3b963b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            transition: transform 0.4s, opacity 0.4s;
+        }
+
+        .platform-number {
+            font-size: 15px;
+            color: #ffffff;
+            text-shadow: 2px 2px 0px #3b963b;
+        }
+
+        .platform-crack {
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(45deg, transparent, transparent 8px, rgba(0,0,0,0.4) 8px, rgba(0,0,0,0.4) 10px);
+            border-radius: 10px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .platform.crumbled {
+            animation: dramaticCrumble 0.8s forwards ease-in;
+        }
+
+        .platform.crumbled .platform-crack { opacity: 1; }
+
+        @keyframes dramaticCrumble {
+            0% { transform: translateY(0) rotate(0deg); }
+            15% { transform: translateY(-4px) rotate(-6deg); filter: brightness(1.3) drop-shadow(0 0 10px #ff4d4d); }
+            30% { transform: translateY(4px) rotate(6deg); }
+            45% { transform: translateY(-2px) rotate(-8deg); }
+            100% { transform: translateY(450px) rotate(60deg) scale(0.2); opacity: 0; }
+        }
+
+        .ground-platform {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background-color: #ded895;
+            border-top: 6px solid #73bf2e;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: #5c4e14;
+        }
+
+        /* --- Bouncing Ball Avatar --- */
+        #beach-ball {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 10;
+            transform-origin: bottom center;
+            transition: left 0.4s ease, bottom 0.4s ease, border-radius 0.2s ease;
+        }
+
+        .idle-bounce {
+            animation: squishyBounce 0.75s infinite ease-in-out;
+        }
+
+        @keyframes squishyBounce {
+            0% { transform: translateY(0) scale(1.25, 0.7); }
+            15% { transform: translateY(-8px) scale(0.85, 1.15); }
+            50% { transform: translateY(-38px) scale(1, 1); }
+            85% { transform: translateY(-8px) scale(0.9, 1.1); }
+            100% { transform: translateY(0) scale(1.25, 0.7); }
+        }
+
+        /* --- STREAK LEVEL 1: FIRE EFFECT (5 - 9 Streak) --- */
+        #beach-ball.on-fire {
+            box-shadow: 0 0 15px #ff6b00, 0 -10px 25px #ffa500;
+        }
+
+        #beach-ball.on-fire::before {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 52px;
+            height: 68px;
+            background: radial-gradient(ellipse at bottom, #ffea00 0%, #ff5500 50%, rgba(255,0,0,0) 75%);
+            border-radius: 50% 50% 35% 35% / 60% 60% 40% 40%;
+            filter: blur(2px);
+            animation: flameWave 0.35s infinite alternate ease-in-out;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        #beach-ball.on-fire::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 62px;
+            height: 80px;
+            background: radial-gradient(ellipse at bottom, rgba(255,230,0,0.8) 0%, rgba(255,60,0,0.6) 50%, rgba(255,0,0,0) 80%);
+            border-radius: 45% 45% 30% 30% / 65% 65% 35% 35%;
+            filter: blur(4px);
+            animation: flameWave 0.25s infinite alternate-reverse ease-in-out;
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        @keyframes flameWave {
+            0% { transform: translateX(-50%) scale(1) rotate(-3deg); }
+            100% { transform: translateX(-50%) scale(1.12, 1.22) rotate(3deg); }
+        }
+
+        /* --- STREAK LEVEL 2: BALL LIGHTNING (10 - 19 Streak) --- */
+        #beach-ball.ball-lightning {
+            border-color: #e0f7fa !important;
+            box-shadow: 0 0 18px #00f3ff, 0 -10px 25px #0077ff, inset 0 0 12px #ffffff !important;
+            animation: electricFlash 0.15s infinite alternate ease-in-out;
+        }
+
+        #beach-ball.idle-bounce.ball-lightning {
+            animation: squishyBounce 0.75s infinite ease-in-out, electricFlash 0.15s infinite alternate ease-in-out;
+        }
+
+        @keyframes electricFlash {
+            0% { filter: brightness(1) drop-shadow(0 0 5px #00f3ff); }
+            50% { filter: brightness(1.7) drop-shadow(0 0 20px #ffffff); }
+            100% { filter: brightness(1.2) drop-shadow(0 0 12px #00aaff); }
+        }
+
+        #beach-ball.ball-lightning::before {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 52px;
+            height: 68px;
+            background: radial-gradient(ellipse at bottom, #ffffff 0%, #00f3ff 40%, #0055ff 70%, rgba(0,85,255,0) 85%);
+            border-radius: 50% 50% 35% 35% / 60% 60% 40% 40%;
+            filter: blur(2px);
+            animation: flameWave 0.35s infinite alternate ease-in-out;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        #beach-ball.ball-lightning::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 62px;
+            height: 80px;
+            background: radial-gradient(ellipse at bottom, rgba(255,255,255,0.9) 0%, rgba(0,243,255,0.7) 45%, rgba(0,85,255,0.5) 70%, rgba(0,0,255,0) 85%);
+            border-radius: 45% 45% 30% 30% / 65% 65% 35% 35%;
+            filter: blur(4px);
+            animation: flameWave 0.25s infinite alternate-reverse ease-in-out;
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        /* --- STREAK LEVEL 3: PHASE SHIFTING DIGITAL BALL (20+ Streak) --- */
+        #beach-ball.digital-ball {
+            border-radius: 50% !important;
+            border: 3px solid #00ffcc !important;
+            background: repeating-conic-gradient(#00f0ff 0% 25%, #ff0077 25% 50%, #00ff66 50% 75%, #111 75% 100%) !important;
+            box-shadow: 0 0 15px #00ffcc, 0 0 25px #ff0077, inset 0 0 10px #ffffff !important;
+            animation: digitalPhaseShift 0.3s steps(4) infinite;
+        }
+
+        #beach-ball.idle-bounce.digital-ball {
+            animation: squishyBounce 0.75s infinite ease-in-out, digitalPhaseShift 0.3s steps(4) infinite;
+        }
+
+        @keyframes digitalPhaseShift {
+            0% { filter: hue-rotate(0deg) brightness(1); }
+            25% { filter: hue-rotate(90deg) brightness(1.4); }
+            50% { filter: hue-rotate(180deg) brightness(0.85); }
+            75% { filter: hue-rotate(270deg) brightness(1.5); }
+            100% { filter: hue-rotate(360deg) brightness(1); }
+        }
+
+        #beach-ball.digital-ball::before {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 50%;
+            border: 2px dashed #00ffcc;
+            opacity: 0.8;
+            animation: cyberGlitchRing 0.2s steps(2) infinite;
+            pointer-events: none;
+        }
+
+        #beach-ball.digital-ball::after {
+            content: '';
+            position: absolute;
+            inset: 2px;
+            border-radius: 50%;
+            background: repeating-radial-gradient(circle at center, rgba(0,255,204,0.4) 0px, transparent 4px, rgba(255,0,119,0.4) 8px);
+            mix-blend-mode: overlay;
+            animation: digitalScanline 0.15s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes cyberGlitchRing {
+            0% { transform: scale(1) rotate(0deg); opacity: 0.8; }
+            50% { transform: scale(1.15) rotate(180deg); opacity: 0.3; }
+            100% { transform: scale(1) rotate(360deg); opacity: 0.8; }
+        }
+
+        @keyframes digitalScanline {
+            0% { opacity: 0.3; transform: scale(0.95); }
+            100% { opacity: 0.9; transform: scale(1.05); }
+        }
+
+        /* Lowercase Error Flash */
+        #spelling-flash-overlay {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: #ff6b6b;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 4px solid #fff;
+            font-size: 20px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            z-index: 100;
+            opacity: 0;
+            transition: all 0.4s ease;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        #spelling-flash-overlay.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* End Screen Overlay */
+        #end-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.96);
+            border-radius: 18px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        #end-screen.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .end-title {
+            font-size: 28px;
+            color: #fff;
+            margin: 5px 0;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.3);
+        }
+
+        .final-score-badge {
+            background: #fff;
+            color: #0f172a;
+            padding: 10px 24px;
+            border-radius: 20px;
+            font-size: 24px;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+            margin: 8px 0 15px 0;
+        }
+
+        .review-title {
+            font-size: 18px;
+            color: #fff;
+            align-self: flex-start;
+            margin-bottom: 6px;
+        }
+
+        .missed-list-container {
+            width: 100%;
+            flex-grow: 1;
+            max-height: 300px;
+            overflow-y: auto;
+            background: rgba(255, 255, 255, 0.15);
+            border: 3px solid #fff;
+            border-radius: 16px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .missed-item {
+            background: #fff;
+            padding: 8px 14px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+            color: #333;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .incorrect-spelling {
+            color: #ff6b6b;
+            text-decoration: line-through;
+        }
+
+        .correct-spelling {
+            color: #2ecc71;
+            font-weight: bold;
+        }
+
+        .perfect-score-msg {
+            color: #fff;
+            font-size: 20px;
+            margin-top: 40px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="main-container">
+        
+        <!-- Left Panel -->
+        <div id="left-panel">
+            <span class="panel-label">spelling input</span>
+            <input type="text" id="input-box" placeholder="type word here..." autocomplete="off">
+            
+            <button id="powerup-btn" onclick="togglePowerUp()">⚡ hard word! 2x risk & reward</button>
+
+            <div class="stat-card">
+                <span>word progress:</span>
+                <strong id="word-count">1 / 33</strong>
+            </div>
+
+            <div class="stat-card">
+                <span>current platform:</span>
+                <strong id="platform-count">#0</strong>
+            </div>
+
+            <div class="stat-card">
+                <span>streak:</span>
+                <strong id="streak-count">0 🔥</strong>
+            </div>
+
+            <div id="color-picker-row">
+                <span>ball color:</span>
+                <div style="display: flex; gap: 8px;">
+                    <div class="color-dot" style="background: conic-gradient(#ff9aa2 0% 25%, #ffb7b2 25% 50%, #e2f0cb 50% 75%, #b5ead7 75% 100%);" onclick="setBallColor('pastel')"></div>
+                    <div class="color-dot" style="background: conic-gradient(#ff75a0 0% 25%, #ffb3c6 25% 50%, #ff8fa3 50% 75%, #ffccd5 75% 100%);" onclick="setBallColor('pink')"></div>
+                    <div class="color-dot" style="background: conic-gradient(#4ea8de 0% 25%, #90e0ef 25% 50%, #00b4d8 50% 75%, #caf0f8 75% 100%);" onclick="setBallColor('ocean')"></div>
+                    <div class="color-dot" style="background: conic-gradient(#ffb703 0% 25%, #fb8500 25% 50%, #ffd166 50% 75%, #ffe6a7 75% 100%);" onclick="setBallColor('sunburst')"></div>
+                    <div class="color-dot" style="background: conic-gradient(#b5179e 0% 25%, #7209b7 25% 50%, #480ca8 50% 75%, #4cc9f0 75% 100%);" onclick="setBallColor('galaxy')"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel (Game Viewport) -->
+        <div id="game-viewport">
+            <div id="spelling-flash-overlay">
+                correct word: <span id="flash-word">---</span>
+            </div>
+
+            <div id="game-world">
+                <div class="ground-platform">start line</div>
+                <div id="beach-ball" class="idle-bounce"></div>
+            </div>
+
+            <!-- End Screen Overlay -->
+            <div id="end-screen">
+                <div class="end-title">game complete!</div>
+                <div class="final-score-badge">final score: platform <span id="end-score">#0</span></div>
+                <div class="review-title">words to review:</div>
+                <div class="missed-list-container" id="missed-list"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const spellingWords = [
+            "sprinkler", "cycle", "foyer", "plainly", "breathe",
+            "sneeze", "oysters", "nozzle", "afraid", "queasy",
+            "battle", "groin", "sparkle", "shuttle", "weigh",
+            "maize", "disloyalty", "straddle", "poison", "wrestle",
+            "grainy", "breeze", "fleece", "scramble", "protein",
+            "invoice", "sneakily", "faint", "wreath", "buoyant",
+            "dangly", "breathable", "greedily"
+        ];
+
+        let currentWordIndex = 0;
+        let currentLevel = 0;
+        let streakCount = 0;
+        let isPowerUpActive = false;
+        let isProcessing = false;
+
+        const missedWords = [];
+        const totalWords = spellingWords.length;
+        const maxPossiblePlatforms = totalWords * 2 + 5;
+        const platformHeightGap = 90;
+
+        const world = document.getElementById('game-world');
+        const viewport = document.getElementById('game-viewport');
+        const ball = document.getElementById('beach-ball');
+        const inputBox = document.getElementById('input-box');
+        const powerupBtn = document.getElementById('powerup-btn');
+        const flashOverlay = document.getElementById('spelling-flash-overlay');
+        const flashWordSpan = document.getElementById('flash-word');
+        const endScreen = document.getElementById('end-screen');
+        const endScore = document.getElementById('end-score');
+        const missedListContainer = document.getElementById('missed-list');
+        
+        const platforms = [];
+
+        const colorPalettes = {
+            pastel: 'conic-gradient(#ff9aa2 0% 25%, #ffb7b2 25% 50%, #e2f0cb 50% 75%, #b5ead7 75% 100%)',
+            pink: 'conic-gradient(#ff75a0 0% 25%, #ffb3c6 25% 50%, #ff8fa3 50% 75%, #ffccd5 75% 100%)',
+            ocean: 'conic-gradient(#4ea8de 0% 25%, #90e0ef 25% 50%, #00b4d8 50% 75%, #caf0f8 75% 100%)',
+            sunburst: 'conic-gradient(#ffb703 0% 25%, #fb8500 25% 50%, #ffd166 50% 75%, #ffe6a7 75% 100%)',
+            galaxy: 'conic-gradient(#b5179e 0% 25%, #7209b7 25% 50%, #480ca8 50% 75%, #4cc9f0 75% 100%)'
+        };
+
+        function setBallColor(theme) {
+            ball.style.background = colorPalettes[theme];
+        }
+
+        // --- ENVIRONMENT INITIALIZATION WITH ALTITUDE BOUNDARIES ---
+        function initGame() {
+            setBallColor('pastel');
+
+            // Day Clouds (Platforms 0 to 15 / 0px to ~1350px)
+            for (let c = 0; c < 8; c++) {
+                const cloud = document.createElement('div');
+                cloud.className = 'cloud';
+                cloud.style.width = (50 + Math.random() * 60) + 'px';
+                cloud.style.height = (20 + Math.random() * 15) + 'px';
+                cloud.style.left = Math.random() * 380 + 'px';
+                cloud.style.bottom = (c * 150 + 100) + 'px';
+                world.appendChild(cloud);
+            }
+
+            // Twinkling Stars (Starting at Platform 15+ / 1350px and above)
+            const platform15Height = 15 * platformHeightGap; // 1350px
+            for (let s = 0; s < 70; s++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const size = 2 + Math.random() * 3;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.left = Math.random() * 450 + 'px';
+                star.style.bottom = (platform15Height + Math.random() * 4800) + 'px';
+                star.style.setProperty('--duration', (1.5 + Math.random() * 2) + 's');
+                world.appendChild(star);
+            }
+
+            // Shooting Stars (Only visible around Platform 20+ / 1800px and above)
+            const platform20Height = 20 * platformHeightGap; // 1800px
+            for (let ss = 0; ss < 8; ss++) {
+                const shootingStar = document.createElement('div');
+                shootingStar.className = 'shooting-star';
+                shootingStar.style.left = (120 + Math.random() * 300) + 'px';
+                shootingStar.style.bottom = (platform20Height + ss * 400 + Math.random() * 120) + 'px';
+                shootingStar.style.setProperty('--delay', (ss * 1.8 + Math.random() * 1.2) + 's');
+                shootingStar.style.setProperty('--duration', (3.5 + Math.random() * 2) + 's');
+                world.appendChild(shootingStar);
+            }
+
+            // Celestial Planets (Starting around Platform 30 / 2700px and above)
+            const platform30Height = 30 * platformHeightGap; // 2700px
+            createPlanet('planet-moon', 50, platform30Height);
+            createPlanet('planet-mars', 320, platform30Height + 900);
+            createPlanet('planet-ringed', 80, platform30Height + 1800);
+            createPlanet('planet-gas', 260, platform30Height + 2700);
+
+            // Dynamic Platforms
+            for (let i = 1; i <= maxPossiblePlatforms; i++) {
+                const plt = document.createElement('div');
+                plt.className = 'platform';
+                
+                const xPos = (i % 2 === 1) ? 155 : 195;
+                const yPos = i * platformHeightGap;
+
+                plt.style.left = xPos + 'px';
+                plt.style.bottom = yPos + 'px';
+                plt.innerHTML = `<span class="platform-number">#${i}</span><div class="platform-crack"></div>`;
+
+                world.appendChild(plt);
+                platforms[i] = { element: plt, x: xPos, y: yPos };
+            }
+
+            platforms[0] = { element: document.querySelector('.ground-platform'), x: 175, y: 0 };
+
+            document.getElementById('word-count').textContent = `1 / ${totalWords}`;
+            updateBallAndCameraPosition(0, false);
+            checkPowerUpAvailability();
+            inputBox.focus();
+        }
+
+        function createPlanet(typeClass, xPos, yPos) {
+            const p = document.createElement('div');
+            p.className = `planet ${typeClass}`;
+            p.style.left = xPos + 'px';
+            p.style.bottom = yPos + 'px';
+            world.appendChild(p);
+        }
+
+        function checkPowerUpAvailability() {
+            const isEvery5th = (currentWordIndex + 1) % 5 === 0;
+            const isLast5 = currentWordIndex >= (totalWords - 5);
+
+            if (isEvery5th || isLast5) {
+                powerupBtn.style.display = 'block';
+            } else {
+                powerupBtn.style.display = 'none';
+                isPowerUpActive = false;
+                powerupBtn.classList.remove('active');
+            }
+        }
+
+        function togglePowerUp() {
+            if (isProcessing) return;
+            isPowerUpActive = !isPowerUpActive;
+            powerupBtn.classList.toggle('active', isPowerUpActive);
+            inputBox.focus();
+        }
+
+        function updateBallStreakEffect() {
+            ball.classList.remove('on-fire', 'ball-lightning', 'digital-ball');
+
+            if (streakCount >= 20) {
+                ball.classList.add('digital-ball');
+            } else if (streakCount >= 10) {
+                ball.classList.add('ball-lightning');
+            } else if (streakCount >= 5) {
+                ball.classList.add('on-fire');
+            }
+        }
+
+        function updateSkyAtmosphere(level) {
+            const ratio = Math.min(1, level / maxPossiblePlatforms);
+            let r1, g1, b1, r2, g2, b2;
+
+            if (ratio < 0.5) {
+                const t = ratio * 2;
+                r1 = Math.round(112 * (1 - t) + 30 * t);
+                g1 = Math.round(197 * (1 - t) + 40 * t);
+                b1 = Math.round(206 * (1 - t) + 80 * t);
+                r2 = Math.round(160 * (1 - t) + 50 * t);
+                g2 = Math.round(230 * (1 - t) + 60 * t);
+                b2 = Math.round(255 * (1 - t) + 110 * t);
+            } else {
+                const t = (ratio - 0.5) * 2;
+                r1 = Math.round(30 * (1 - t) + 8 * t);
+                g1 = Math.round(40 * (1 - t) + 6 * t);
+                b1 = Math.round(80 * (1 - t) + 20 * t);
+                r2 = Math.round(50 * (1 - t) + 15 * t);
+                g2 = Math.round(60 * (1 - t) + 12 * t);
+                b2 = Math.round(110 * (1 - t) + 35 * t);
+            }
+
+            viewport.style.background = `linear-gradient(to bottom, rgb(${r1},${g1},${b1}) 0%, rgb(${r2},${g2},${b2}) 100%)`;
+        }
+
+        inputBox.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter' && !isProcessing) {
+                checkSpelling();
+            }
+        });
+
+        function checkSpelling() {
+            isProcessing = true;
+            const studentInput = inputBox.value.trim().toLowerCase();
+            const correctWord = spellingWords[currentWordIndex].toLowerCase();
+            const stepMultiplier = isPowerUpActive ? 2 : 1;
+
+            inputBox.classList.remove('correct', 'incorrect');
+
+            if (studentInput === correctWord) {
+                inputBox.classList.add('correct');
+                currentLevel += stepMultiplier;
+                streakCount++;
+
+                updateBallStreakEffect();
+
+                setTimeout(() => {
+                    updateBallAndCameraPosition(currentLevel, true, false);
+                    advanceToNextWord();
+                }, 400);
+
+            } else {
+                inputBox.classList.add('incorrect');
+                streakCount = 0;
+                updateBallStreakEffect();
+
+                missedWords.push({
+                    attempt: studentInput === "" ? "(blank)" : studentInput,
+                    correct: correctWord
+                });
+
+                flashWordSpan.textContent = correctWord;
+                flashOverlay.classList.add('show');
+
+                if (currentLevel > 0 && platforms[currentLevel]) {
+                    platforms[currentLevel].element.classList.add('crumbled');
+                }
+
+                currentLevel = Math.max(0, currentLevel - stepMultiplier);
+
+                ball.classList.remove('idle-bounce');
+                updateBallAndCameraPosition(currentLevel, true, true);
+
+                setTimeout(() => {
+                    ball.classList.add('idle-bounce');
+                }, 400);
+
+                setTimeout(() => {
+                    flashOverlay.classList.remove('show');
+                    platforms.forEach(p => p.element && p.element.classList.remove('crumbled'));
+                    advanceToNextWord();
+                }, 1800);
+            }
+        }
+
+        function advanceToNextWord() {
+            currentWordIndex++;
+            
+            isPowerUpActive = false;
+            powerupBtn.classList.remove('active');
+
+            inputBox.value = '';
+            inputBox.classList.remove('correct', 'incorrect');
+
+            if (currentWordIndex >= totalWords) {
+                showEndScreen();
+            } else {
+                document.getElementById('word-count').textContent = `${currentWordIndex + 1} / ${totalWords}`;
+                document.getElementById('platform-count').textContent = `#${currentLevel}`;
+                document.getElementById('streak-count').textContent = `${streakCount} 🔥`;
+                
+                checkPowerUpAvailability();
+                isProcessing = false;
+                inputBox.focus();
+            }
+        }
+
+        function updateBallAndCameraPosition(level, animate = true, isFalling = false) {
+            const targetPlt = platforms[level] || platforms[0];
+            
+            const ballX = (level === 0) ? 218 : targetPlt.x + 43;
+            const ballY = (level === 0) ? 60 : targetPlt.y + 28;
+
+            if (isFalling) {
+                ball.style.transition = 'left 0.4s ease, bottom 0.4s cubic-bezier(0.55, 0.085, 0.68, 0.53)';
+            } else {
+                ball.style.transition = 'left 0.4s ease, bottom 0.4s ease';
+            }
+
+            ball.style.left = ballX + 'px';
+            ball.style.bottom = ballY + 'px';
+
+            const cameraOffsetY = Math.max(0, (level * platformHeightGap) - 180);
+            world.style.transform = `translateY(${cameraOffsetY}px)`;
+
+            updateSkyAtmosphere(level);
+
+            document.getElementById('platform-count').textContent = `#${currentLevel}`;
+            document.getElementById('streak-count').textContent = `${streakCount} 🔥`;
+        }
+
+        function showEndScreen() {
+            inputBox.disabled = true;
+            inputBox.placeholder = "game over!";
+            powerupBtn.style.display = 'none';
+            document.getElementById('word-count').textContent = `${totalWords} / ${totalWords}`;
+
+            endScore.textContent = `#${currentLevel}`;
+            missedListContainer.innerHTML = '';
+
+            if (missedWords.length === 0) {
+                missedListContainer.innerHTML = '<div class="perfect-score-msg">🌟 perfect score! you climbed all the way past the planets! 🪐</div>';
+            } else {
+                missedWords.forEach(item => {
+                    const row = document.createElement('div');
+                    row.className = 'missed-item';
+                    row.innerHTML = `
+                        <span class="incorrect-spelling">${item.attempt}</span>
+                        <span>➔</span>
+                        <span class="correct-spelling">${item.correct}</span>
+                    `;
+                    missedListContainer.appendChild(row);
+                });
+            }
+
+            endScreen.classList.add('show');
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
